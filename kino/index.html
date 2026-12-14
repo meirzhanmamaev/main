@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кинозал 3D: выбери своё место</title>
+<meta name="claude:search" content="Интерактивная 3D-модель кинозала для покупки билетов. Пользователь выбирает сеанс, вращает зал, нажимает на свободное кресло, и камера перелетает к нему, показывая вид на экран; ряд, место и цена видны в карточке. Тёмный зал с ярким экраном, амфитеатром рядов, синей подсветкой ступеней и VIP-креслами сзади, как 3D-схема зала в приложениях кинотеатров.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05070f;--ink:#eef2ff;--mute:#9aa6c7;--card:rgba(10,14,28,.86);--line:rgba(150,170,255,.18);--acc:#ff4f8b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(20,26,48,.9);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{border-color:var(--acc);color:#fff;background:#3a1430}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:14px 16px 24px;display:flex;flex-direction:column;gap:10px;pointer-events:none;background:linear-gradient(#05070fee,#05070f00)}
+.brand h1{font:700 30px/1.05 Oswald,sans-serif;margin:0}
+.brand p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.rowx{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%}
+.times button{min-height:40px;padding:0 14px;font-size:14px}
+</style>
+<header class="top">
+  <div class="brand">
+    <h1>Nomad Cinema · Зал 3</h1>
+    <p>«Горизонт» · 3D · 2 ч 08 мин · сегодня</p>
+  </div>
+  <div class="rowx times" id="times"></div>
+  <div class="rowx" id="chips"></div>
+</header>
+
+<style>
+#hint{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:999px;font-size:14px;text-align:center;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .4s}
+.bar{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
+#cart{position:fixed;right:16px;bottom:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;display:none}
+.demo{position:fixed;right:16px;bottom:70px;color:var(--mute);font-size:13px;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);font:500 20px Oswald,sans-serif;color:var(--mute);transition:opacity .6s}
+</style>
+<div id="hint">Нажми на любое кресло — покажем, как видно экран</div>
+<div class="bar">
+  <button id="bOver">Весь зал</button>
+  <button id="bPrice">Цены на схеме</button>
+</div>
+<div id="cart"></div>
+<div class="demo">Демо: кинотеатр, фильм и цены вымышленные</div>
+
+<style>
+#card{position:fixed;left:50%;bottom:14px;width:min(560px,calc(100% - 16px));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;transform:translate(-50%,160%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#card.show{transform:translate(-50%,0)}
+#card .info{flex:1}
+#card .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#0a0a14;margin-right:6px}
+#card h2{font:700 20px/1.1 Oswald,sans-serif;margin:2px 0 0;display:inline}
+#card .rm{color:var(--mute);margin:2px 0 0;font-size:13px}
+#card .pr{font:700 22px Oswald,sans-serif;white-space:nowrap}
+#card #bBack{width:44px;padding:0;font-size:20px}
+body.seat .top .rowx,body.seat .bar,body.seat #hint,body.seat .demo,body.seat #cart{display:none!important}
+body.seat .top{background:none}
+#toast{position:fixed;left:50%;top:130px;transform:translate(-50%,-20px);opacity:0;background:#101830;border:1px solid var(--acc);padding:12px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);transition:.35s;pointer-events:none;text-align:center;z-index:5}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:700px){
+  .brand h1{font-size:24px}
+  .rowx{flex-wrap:nowrap;overflow-x:auto;width:100%}
+  .chip,.times button{flex:none}
+  #card{bottom:8px;gap:8px;padding:6px 6px 6px 12px}
+  #card h2{font-size:17px}
+  #card .pr{font-size:17px}
+  #card .main{padding:0 12px;font-size:14px}
+  #hint{bottom:150px}
+  .demo{display:none}
+  #cart{bottom:76px;right:8px}
+  #card.show~#cart{display:none!important}
+}
+</style>
+<aside id="card" aria-live="polite">
+  <div class="info"><span class="pill" id="cTier"></span><h2 id="cSec"></h2><p class="rm" id="cRow"></p></div>
+  <div class="pr" id="cPrice"></div>
+  <button class="main" id="bBuy">Купить</button>
+  <button id="bBack" aria-label="Назад к залу">×</button>
+</aside>
+<div id="toast"></div>
+<div id="load">Загружаем зал…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('ru-RU') + ' ₸';
+const TIERS = {
+  std: {n:'Стандарт',  p:2500, c:'#35d0ff'},
+  cmf: {n:'Комфорт',   p:3200, c:'#ffb547'},
+  vip: {n:'VIP-кресло', p:5500, c:'#ff4f8b'}
+};
+const TIMES = ['11:40', '14:20', '17:00', '19:30', '22:10'];
+let session = 3;
+$('chips').innerHTML = Object.values(TIERS).map(t =>
+  `<span class="chip"><i style="background:${t.c}"></i>${t.n} <b>${fmt(t.p)}</b></span>`).join('');
+function drawTimes() {
+  $('times').innerHTML = TIMES.map((t, i) => `<button data-i="${i}" class="${i === session ? 'on' : ''}">${t}</button>`).join('');
+}
+drawTimes();
+
+let seed = 1;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+// ---------- renderer ----------
+const canvas = document.createElement('canvas'); canvas.id = 'c'; document.body.prepend(canvas);
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070f);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 300);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = .08;
+
+scene.add(new THREE.HemisphereLight(0x6f86d8, 0x05060c, 0.3));
+const spot = new THREE.SpotLight(0xffc9b0, 2.2, 70, .75, .7, 1.2);
+spot.position.set(0, 12, -16.5); spot.target.position.set(0, 2, 6); scene.add(spot, spot.target);
+spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.bias = -.0004; spot.shadow.radius = 4;
+const scrLight = new THREE.PointLight(0xff8a6a, 1.6, 60); scrLight.position.set(0, 6, -10); scene.add(scrLight);
+const scrLight2 = new THREE.PointLight(0x5f7bff, 1.0, 60); scrLight2.position.set(0, 9, 8); scene.add(scrLight2);
+
+function noiseTex(base, amp, weave, rep) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { const v = Math.random() * amp | 0; x.fillStyle = `rgba(${v > amp / 2 ? '255,255,255' : '0,0,0'},${Math.random() * .12})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  if (weave) { x.globalAlpha = .1; for (let i = 0; i < 256; i += 3) { x.fillStyle = i % 6 ? '#000' : '#fff'; x.fillRect(0, i, 256, 1); x.fillRect(i, 0, 1, 256); } x.globalAlpha = 1; }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+}
+const mat = (c, r = .85, e, map) => new THREE.MeshStandardMaterial({color:c, roughness:r, emissive:e || 0x000000, map:map || null});
+const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.receiveShadow = true; scene.add(o); return o; };
+
+// ---------- hall ----------
+const ROWS = 14, Z0 = -5, DZ = 1.3, DY = .42, W = 26;
+const rowZ = i => Z0 + i * DZ, rowY = i => i * DY;
+const carpetTex = noiseTex('#8a93b8', 255, false, 6);
+const carpet = mat(0x1a2240, .95, 0, carpetTex), wallM = mat(0x080b18, .95), step = mat(0x222c4f, .95, 0, carpetTex);
+box(W, .2, 14, 0, -.1, -12, carpet);                 // front floor
+for (let i = 0; i < ROWS; i++) {                      // risers
+  box(W, rowY(i) + .01, DZ, 0, (rowY(i)) / 2, rowZ(i), step);
+}
+box(W, rowY(ROWS - 1) + 1, 6, 0, (rowY(ROWS - 1) + 1) / 2 - .5, rowZ(ROWS - 1) + DZ / 2 + 3, step);
+const H = 14;
+// shell drawn from inside only, so the camera can look in from outside like a dollhouse
+{ const zb = rowZ(ROWS - 1) + 6, D = zb + 19;
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), new THREE.MeshStandardMaterial({color:0x0f1428, roughness:.95, side:THREE.BackSide, map:noiseTex('#7d86aa', 255, true, 8)}));
+  shell.receiveShadow = true;
+  shell.position.set(0, H / 2 - .2, (zb - 19) / 2); scene.add(shell); }
+// blue step lights along side aisles + wall sconces
+const led = new THREE.MeshBasicMaterial({color:0x2f6bff, toneMapped:false});
+for (let i = 0; i < ROWS; i++) {
+  box(.9, .04, .06, -11.6, rowY(i) + .03, rowZ(i) - DZ / 2 + .04, led);
+  box(.9, .04, .06, 11.6, rowY(i) + .03, rowZ(i) - DZ / 2 + .04, led);
+}
+const sconce = new THREE.MeshBasicMaterial({color:0x5f8cff, toneMapped:false});
+for (let k = 0; k < 6; k++) { const z = -14 + k * 5.5; box(.08, 1.6, .25, -W / 2 + .25, 7, z, sconce); box(.08, 1.6, .25, W / 2 - .25, 7, z, sconce); }
+
+// screen
+function screenTex() {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 560;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 560);
+  g.addColorStop(0, '#ff9a3c'); g.addColorStop(.5, '#ff4f8b'); g.addColorStop(1, '#1a0c38');
+  x.fillStyle = g; x.fillRect(0, 0, 1280, 560);
+  x.fillStyle = 'rgba(255,240,220,.92)'; x.beginPath(); x.arc(640, 400, 150, Math.PI, 0); x.fill();
+  x.fillStyle = '#12082a';
+  x.beginPath(); x.moveTo(0, 560); x.lineTo(0, 420); x.lineTo(260, 330); x.lineTo(470, 410); x.lineTo(700, 300); x.lineTo(960, 420); x.lineTo(1280, 340); x.lineTo(1280, 560); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center';
+  x.font = '700 150px Oswald, sans-serif'; x.fillText('ГОРИЗОНТ', 640, 200);
+  x.font = '500 34px Oswald, sans-serif'; x.fillText('СКОРО В КИНО', 640, 520);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; return t;
+}
+const scrMat = new THREE.MeshBasicMaterial({map:screenTex(), side:THREE.DoubleSide, toneMapped:false});
+// slightly curved screen: cylinder segment
+const R = 40, SW = 21, SH = 9.2, ang = SW / R;
+const sg = new THREE.CylinderGeometry(R, R, SH, 48, 1, true, Math.PI - ang / 2, ang);
+const scr = new THREE.Mesh(sg, scrMat); scr.position.set(0, 6.4, -18.4 + R); scene.add(scr);
+box(SW + 1.2, SH + 1.2, .2, 0, 6.4, -18.75, mat(0x020308, .9));
+document.fonts && document.fonts.ready.then(() => { scrMat.map = screenTex(); scrMat.needsUpdate = true; });
+
+// projector beam
+const beamGeo = new THREE.ConeGeometry(5.5, 36, 32, 1, true); beamGeo.translate(0, -18, 0);
+const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({color:0x9fb8ff, transparent:true, opacity:.045, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide}));
+const PJ = new THREE.Vector3(0, 11.5, rowZ(ROWS - 1) + 5.7);
+beam.position.copy(PJ); beam.lookAt(0, 6.4, -18); beam.rotateX(-Math.PI / 2); scene.add(beam);
+box(1.6, .9, .2, PJ.x, PJ.y, PJ.z + .1, new THREE.MeshBasicMaterial({color:0xcfdcff}));
+// dust
+{
+  const p = [];
+  for (let i = 0; i < 400; i++) { const t = rnd(); const v = new THREE.Vector3().lerpVectors(PJ, new THREE.Vector3(0, 6.4, -18), t); p.push(v.x + (rnd() - .5) * 9 * t, v.y + (rnd() - .5) * 5 * t, v.z); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0xcfdcff, size:.06, transparent:true, opacity:.5})));
+}
+
+// ---------- seats ----------
+const S = [];
+for (let i = 0; i < ROWS; i++) {
+  const vip = i >= ROWS - 3;
+  const n = vip ? 12 : 18, gap = vip ? 1.55 : 1.05;
+  for (let s = 0; s < n; s++) {
+    const x = (s - (n - 1) / 2) * gap + (!vip && s >= n / 2 ? .7 : 0) - (!vip && s < n / 2 ? .7 : 0);
+    const cmf = !vip && i >= 4 && i <= 9 && Math.abs(x) < 5.5;
+    S.push({x, y:rowY(i), z:rowZ(i) - .05, t: vip ? 'vip' : cmf ? 'cmf' : 'std', row:i + 1, num:s + 1, vip, sold:false});
+  }
+}
+// rounded box: w along x, h along y, d along z
+function rbox(w, h, d, r) {
+  const a = w / 2 - r, b = h / 2 - r, k = Math.min(a, b) * .5, sh = new THREE.Shape();
+  sh.moveTo(-a + k, -b); sh.lineTo(a - k, -b); sh.quadraticCurveTo(a, -b, a, -b + k); sh.lineTo(a, b - k);
+  sh.quadraticCurveTo(a, b, a - k, b); sh.lineTo(-a + k, b); sh.quadraticCurveTo(-a, b, -a, b - k); sh.lineTo(-a, -b + k); sh.quadraticCurveTo(-a, -b, -a + k, -b);
+  const dep = Math.max(d - 2 * r, .002);
+  const g = new THREE.ExtrudeGeometry(sh, {depth:dep, bevelEnabled:true, bevelThickness:r, bevelSize:r, bevelSegments:3, curveSegments:4});
+  g.translate(0, 0, -dep / 2); return g;
+}
+const place = (g, x, y, z, rx = 0) => { g.rotateX(rx); g.translate(x, y, z); return g; };
+function merge(list) {
+  const pos = [], nor = [], uv = [];
+  list.forEach(g0 => {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+    if (g.attributes.uv) uv.push(...g.attributes.uv.array); else for (let i = 0; i < g.attributes.position.count; i++) uv.push(0, 0);
+  });
+  const m = new THREE.BufferGeometry();
+  m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return m;
+}
+// upholstered parts (take the seat colour)
+const softGeo = merge([
+  place(rbox(.6, .15, .58, .06), 0, .47, -.03, -.05),       // seat cushion
+  place(rbox(.6, .74, .16, .07), 0, .93, .29, .16),          // back cushion
+  place(rbox(.5, .2, .1, .05), 0, 1.24, .33, .2)             // head pad
+]);
+// frame, arms, cup holders (dark plastic)
+const frameParts = [place(rbox(.64, .86, .06, .03), 0, .92, .39, .16)];
+[-1, 1].forEach(sd => {
+  frameParts.push(place(rbox(.07, .62, .56, .03), sd * .345, .31, .02));         // side panel
+  frameParts.push(place(rbox(.1, .06, .64, .03), sd * .345, .65, -.01));         // arm top
+  const cup = new THREE.CylinderGeometry(.045, .04, .07, 14, 1, true); frameParts.push(place(cup, sd * .345, .66, -.36));
+  const rim = new THREE.TorusGeometry(.046, .012, 6, 16); rim.rotateX(Math.PI / 2); frameParts.push(place(rim, sd * .345, .695, -.36));
+});
+const frameGeo = merge(frameParts);
+const fabric = noiseTex('#e6e9f2', 255, true, 3);
+const seats = new THREE.InstancedMesh(softGeo, new THREE.MeshStandardMaterial({map:fabric, roughness:.92, metalness:0}), S.length);
+const frame = new THREE.InstancedMesh(frameGeo, new THREE.MeshStandardMaterial({color:0x14161d, roughness:.45, metalness:.2}), S.length);
+const dummy = new THREE.Object3D();
+S.forEach((s, i) => {
+  dummy.position.set(s.x, s.y, s.z); dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(s.vip ? 1.5 : 1, s.vip ? 1.08 : 1, s.vip ? 1.3 : 1); dummy.updateMatrix();
+  seats.setMatrixAt(i, dummy.matrix); frame.setMatrixAt(i, dummy.matrix);
+});
+seats.castShadow = frame.castShadow = true; seats.receiveShadow = frame.receiveShadow = true;
+scene.add(seats, frame);
+
+const C_AV = new THREE.Color('#2f62c4'), C_VIP = new THREE.Color('#9a2a40'), C_SOLD = new THREE.Color('#2a3048'), C_SEL = new THREE.Color('#ffffff');
+const tc = {}; for (const k in TIERS) tc[k] = new THREE.Color(TIERS[k].c);
+let priceMode = false, hover = -1, selIdx = -1;
+const tmp = new THREE.Color();
+function colorOf(i) {
+  const s = S[i];
+  if (i === selIdx) return C_SEL;
+  if (s.sold) return C_SOLD;
+  const base = priceMode ? tmp.copy(tc[s.t]).lerp(C_SOLD, .35) : (s.vip ? C_VIP : C_AV);
+  return i === hover ? tmp.copy(base).lerp(tc[s.t], .9) : base;
+}
+function paint(list) { (list || S.map((_, i) => i)).forEach(i => i >= 0 && seats.setColorAt(i, colorOf(i))); seats.instanceColor.needsUpdate = true; }
+function fillSession() {
+  seed = 11 + session * 97;
+  const load = [.25, .35, .5, .7, .45][session];
+  S.forEach(s => {
+    const centre = 1 - Math.min(1, Math.abs(s.x) / 10) * .5;
+    s.sold = rnd() < load * centre;
+  });
+  cart.filter(c => c.session === session).forEach(c => S[c.i].sold = true);
+  paint();
+}
+
+// marker over selected seat
+const marker = new THREE.Mesh(new THREE.TorusGeometry(.55, .06, 8, 32), new THREE.MeshBasicMaterial({color:0xff4f8b}));
+marker.rotation.x = Math.PI / 2; marker.visible = false; scene.add(marker);
+
+// ---------- camera ----------
+const OVER_POS = new THREE.Vector3(14, 22, 26), OVER_TGT = new THREE.Vector3(0, 2.5, -2);
+const LOOK = new THREE.Vector3(0, 6.4, -18);
+let mode = 'over', fly = null;
+function setOverControls() {
+  controls.enableZoom = true; controls.enablePan = false; controls.rotateSpeed = .6;
+  controls.minDistance = 10; controls.maxDistance = 55; controls.maxPolarAngle = 1.45;
+}
+function setSeatControls(d) {
+  controls.enableZoom = false; controls.enablePan = false; controls.rotateSpeed = -.35;
+  controls.minDistance = controls.maxDistance = d; controls.maxPolarAngle = Math.PI;
+}
+camera.position.copy(OVER_POS); controls.target.copy(OVER_TGT); setOverControls();
+controls.autoRotate = true; controls.autoRotateSpeed = .45;
+controls.minAzimuthAngle = -1.1; controls.maxAzimuthAngle = 1.1;
+
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function flyTo(pos, tgt, next, dur = 2.2) {
+  controls.enabled = false; controls.autoRotate = false;
+  controls.minDistance = 0; controls.maxDistance = Infinity;
+  controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
+  const d = camera.position.distanceTo(pos);
+  fly = {p0:camera.position.clone(), t0:controls.target.clone(), p1:pos, t1:tgt, h:Math.min(6, d * .2), t:0, dur, next};
+}
+function seatView(i) {
+  const s = S[i];
+  const eye = new THREE.Vector3(s.x, s.y + (s.vip ? 1.5 : 1.45), s.z + .3);
+  const dir = LOOK.clone().sub(eye).normalize();
+  const tgt = eye.clone().addScaledVector(dir, .5);
+  mode = 'fly';
+  flyTo(eye, tgt, () => { mode = 'seat'; setSeatControls(.5); marker.visible = false; toast('Проведи по экрану, чтобы осмотреться'); });
+}
+function overview() {
+  marker.visible = selIdx >= 0; mode = 'fly';
+  flyTo(OVER_POS.clone(), OVER_TGT.clone(), () => {
+    mode = 'over'; setOverControls(); controls.minAzimuthAngle = -1.1; controls.maxAzimuthAngle = 1.1;
+  }, 2);
+}
+
+// ---------- UI ----------
+let toastT;
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function select(i) {
+  const prev = selIdx; selIdx = i; paint([prev, i]);
+  const s = S[i], T = TIERS[s.t];
+  marker.position.set(s.x, s.y + 1.4, s.z); marker.visible = true;
+  const p = $('cTier'); p.textContent = T.n; p.style.background = T.c;
+  $('cSec').textContent = `Ряд ${s.row} · место ${s.num}`;
+  $('cRow').textContent = `Сеанс ${TIMES[session]} · Зал 3`;
+  $('cPrice').textContent = fmt(T.p);
+  $('card').classList.add('show'); document.body.classList.add('seat');
+  seatView(i);
+}
+function back() {
+  const prev = selIdx; selIdx = -1; paint([prev]);
+  $('card').classList.remove('show'); document.body.classList.remove('seat'); overview();
+}
+const cart = [];
+function drawCart() {
+  const c = $('cart'); if (!cart.length) { c.style.display = 'none'; return; }
+  const sum = cart.reduce((a, x) => a + x.p, 0);
+  c.style.display = 'block'; c.textContent = `Корзина: ${cart.length} бил. · ${fmt(sum)}`;
+}
+$('bBuy').onclick = () => {
+  if (selIdx < 0) return;
+  const s = S[selIdx];
+  if (cart.some(c => c.i === selIdx && c.session === session)) { toast('Это место уже в корзине'); return; }
+  cart.push({i:selIdx, session, p:TIERS[s.t].p}); s.sold = true; drawCart();
+  toast(`Демо: ряд ${s.row}, место ${s.num}, сеанс ${TIMES[session]} — в корзине`);
+};
+$('bBack').onclick = back;
+$('bOver').onclick = () => (selIdx >= 0 ? back() : overview());
+$('bPrice').onclick = e => { priceMode = !priceMode; e.currentTarget.classList.toggle('on', priceMode); paint(); };
+$('times').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  session = +b.dataset.i; drawTimes();
+  if (selIdx >= 0) { selIdx = -1; $('card').classList.remove('show'); document.body.classList.remove('seat'); overview(); }
+  fillSession(); toast(`Сеанс ${TIMES[session]}: свободных мест — ${S.filter(s => !s.sold).length}`);
+};
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const h = ray.intersectObjects([seats, frame], false)[0];
+  return h ? h.instanceId : -1;
+}
+let down = null, hoverQ = null;
+canvas.addEventListener('pointerdown', e => { down = {x:e.clientX, y:e.clientY}; controls.autoRotate = false; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || mode === 'fly') { down = null; return; }
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+  if (moved > 6) return;
+  const i = pick(e); if (i < 0) return;
+  if (S[i].sold) { toast('Это место уже занято — выбери другое'); return; }
+  select(i);
+});
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !down) hoverQ = e; });
+canvas.addEventListener('pointerleave', () => { hoverQ = null; setHover(-1); });
+function setHover(i) { if (i === hover) return; const o = hover; hover = i; paint([o, i]); canvas.style.cursor = i >= 0 && !S[i].sold ? 'pointer' : ''; }
+
+// ---------- loop ----------
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 72 : 55; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+fillSession();
+
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  if (fly) {
+    fly.t += dt / fly.dur; const k = ease(Math.min(fly.t, 1));
+    camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(Math.PI * k) * fly.h;
+    controls.target.lerpVectors(fly.t0, fly.t1, k); camera.lookAt(controls.target);
+    if (fly.t >= 1) { const n = fly.next; fly = null; controls.enabled = true; controls.update(); n && n(); }
+  } else controls.update();
+  if (hoverQ && mode === 'over') { setHover(pick(hoverQ)); hoverQ = null; }
+  scrLight.intensity = 1.4 + Math.sin(t * 1.3) * .25 + Math.sin(t * 3.7) * .1;
+  spot.intensity = 2.1 + Math.sin(t * 1.3) * .3;
+  beam.material.opacity = .04 + Math.sin(t * 2.1) * .006;
+  beam.visible = mode !== 'seat';
+  marker.position.y += Math.sin(t * 4) * .002;
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+loop();
+const L = $('load'); L.style.opacity = 0; setTimeout(() => L.remove(), 700);
+}
+</script>
+</body>
+</html>
